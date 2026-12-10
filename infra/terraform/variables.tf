@@ -24,7 +24,7 @@ variable "compartment_ocid" {
   sensitive = true
 }
 variable "image_ocid" {
-  description = "OCID de imagen Ubuntu 24.04 ARM64 compatible con VM.Standard.A1.Flex en la región elegida."
+  description = "OCID de imagen Ubuntu 24.04 x86_64 compatible con VM.Standard.E4.Flex en la región elegida."
   type        = string
 }
 variable "ssh_public_key" {
@@ -55,10 +55,10 @@ variable "enable_agent_enrollment" {
 }
 variable "instance_shape" {
   type    = string
-  default = "VM.Standard.A1.Flex"
+  default = "VM.Standard.E4.Flex"
 }
 variable "ocpus" {
-  description = "Perfil inicial objetivo del laboratorio gratuito."
+  description = "OCPU de la VM de pago para el laboratorio."
   type        = number
   default     = 2
 }

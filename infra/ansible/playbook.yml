@@ -10,14 +10,14 @@
     wazuh_password_archive: /root/wazuh-install-files.tar
 
   tasks:
-    - name: Verificar Ubuntu 24.04 y arquitectura ARM64
+    - name: Verificar Ubuntu 24.04 y arquitectura compatible
       ansible.builtin.assert:
         that:
           - ansible_distribution == "Ubuntu"
           - ansible_distribution_version is version("24.04", ">=")
           - ansible_distribution_version is version("25.04", "<")
-          - ansible_architecture in ["aarch64", "arm64"]
-        fail_msg: "El playbook espera Ubuntu 24.04 ARM64. Revisa la imagen OCI antes de continuar."
+          - ansible_architecture in ["aarch64", "arm64", "x86_64"]
+        fail_msg: "El playbook espera Ubuntu 24.04 ARM64 o x86_64. Revisa la imagen OCI antes de continuar."
 
     - name: Actualizar caché e instalar prerequisitos
       ansible.builtin.apt:
