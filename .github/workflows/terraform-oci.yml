@@ -33,7 +33,6 @@ jobs:
       OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
       OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
       OCI_API_KEY_PASSPHRASE: ${{ secrets.OCI_API_KEY_PASSPHRASE }}
-      OCI_private_key_path: /home/runner/.oci/oci_api_key.pem
       OCI_REGION: ${{ vars.OCI_REGION }}
       OCI_COMPARTMENT_OCID: ${{ secrets.OCI_COMPARTMENT_OCID }}
       OCI_IMAGE_OCID: ${{ vars.OCI_IMAGE_OCID }}
@@ -103,6 +102,7 @@ jobs:
             -backend-config="namespace=$OCI_NAMESPACE" \
             -backend-config="key=soc/wazuh/terraform.tfstate" \
             -backend-config="region=$OCI_REGION" \
+            -backend-config="private_key_path=$HOME/.oci/oci_api_key.pem" \
             -backend-config="auth=APIKey" \
             -backend-config="config_file_profile=DEFAULT"
           terraform validate
