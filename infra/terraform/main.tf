@@ -1,27 +1,30 @@
 locals {
-  ingress_rules = concat([
-    {
-      source = var.admin_cidr
-      port   = 22
-      label  = "SSH admin"
-    },
-    {
-      source = var.admin_cidr
-      port   = 443
-      label  = "Wazuh dashboard HTTPS"
-    },
-    {
-      source = var.endpoint_cidr
-      port   = 1514
-      label  = "Wazuh agent events"
-    },
-  ], var.enable_agent_enrollment ? [
-    {
-      source = var.endpoint_cidr
-      port   = 1515
-      label  = "Wazuh agent enrollment (close after registration)"
-    }
-  ] : [])
+  ingress_rules = concat(
+    [
+      {
+        source = var.admin_cidr
+        port   = 22
+        label  = "SSH admin"
+      },
+      {
+        source = var.admin_cidr
+        port   = 443
+        label  = "Wazuh dashboard HTTPS"
+      },
+      {
+        source = var.endpoint_cidr
+        port   = 1514
+        label  = "Wazuh agent events"
+      },
+    ],
+    var.enable_agent_enrollment ? [
+      {
+        source = var.endpoint_cidr
+        port   = 1515
+        label  = "Wazuh agent enrollment (close after registration)"
+      },
+    ] : [],
+  )
 }
 
 resource "oci_core_vcn" "soc" {
@@ -78,12 +81,12 @@ resource "oci_core_security_list" "soc" {
 }
 
 resource "oci_core_subnet" "soc" {
-  compartment_id    = var.compartment_ocid
-  vcn_id            = oci_core_vcn.soc.id
-  display_name      = "soc-lab-public-subnet"
-  cidr_block        = var.subnet_cidr
-  route_table_id    = oci_core_route_table.soc.id
-  security_list_ids = [oci_core_security_list.soc.id]
+  compartment_id             = var.compartment_ocid
+  vcn_id                     = oci_core_vcn.soc.id
+  display_name               = "soc-lab-public-subnet"
+  cidr_block                 = var.subnet_cidr
+  route_table_id             = oci_core_route_table.soc.id
+  security_list_ids          = [oci_core_security_list.soc.id]
   prohibit_public_ip_on_vnic = false
   dns_label         = "wazuh"
 }
