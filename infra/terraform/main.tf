@@ -88,7 +88,7 @@ resource "oci_core_subnet" "soc" {
   route_table_id             = oci_core_route_table.soc.id
   security_list_ids          = [oci_core_security_list.soc.id]
   prohibit_public_ip_on_vnic = false
-  dns_label         = "wazuh"
+  dns_label                  = "wazuh"
 }
 
 resource "oci_core_instance" "wazuh" {
