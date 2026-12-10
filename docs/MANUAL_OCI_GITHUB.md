@@ -25,6 +25,7 @@ La región inicial del proyecto aparece como `sa-santiago-1` y es solo un ejempl
 2. Genera un par RSA en formato PEM o agrega la llave pública creada localmente. Descarga la llave privada y guárdala fuera del repositorio.
 3. Copia el **fingerprint** que muestra OCI.
 4. No confundas esta llave con la llave SSH de acceso a Linux. Son llaves distintas.
+5. El workflow valida el formato de la llave sin mostrar su contenido. Si la llave está cifrada, configura `OCI_API_KEY_PASSPHRASE`; la passphrase se usa tanto para el backend OCI como para el proveedor Terraform.
 
 ### Crear el bucket del estado Terraform
 
