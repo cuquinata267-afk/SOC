@@ -49,6 +49,7 @@ jobs:
       TF_VAR_region: ${{ vars.OCI_REGION }}
       TF_VAR_compartment_ocid: ${{ secrets.OCI_COMPARTMENT_OCID }}
       TF_VAR_image_ocid: ${{ vars.OCI_IMAGE_OCID }}
+      TF_VAR_instance_shape: ${{ vars.OCI_INSTANCE_SHAPE || 'VM.Standard.E4.Flex' }}
       TF_VAR_ssh_public_key: ${{ vars.SOC_SSH_PUBLIC_KEY }}
       TF_VAR_admin_cidr: ${{ vars.SOC_ADMIN_CIDR }}
       TF_VAR_endpoint_cidr: ${{ vars.SOC_ENDPOINT_CIDR }}
