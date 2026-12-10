@@ -1,0 +1,121 @@
+---
+- name: Preparar VM del SOC e instalar Wazuh all-in-one
+  hosts: wazuh
+  become: true
+  gather_facts: true
+
+  vars:
+    wazuh_installer_url: "https://packages.wazuh.com/{{ wazuh_major_minor }}/wazuh-install.sh"
+    wazuh_installer_path: /root/wazuh-install.sh
+    wazuh_password_archive: /root/wazuh-install-files.tar
+
+  tasks:
+    - name: Verificar Ubuntu 24.04 y arquitectura ARM64
+      ansible.builtin.assert:
+        that:
+          - ansible_distribution == "Ubuntu"
+          - ansible_distribution_version is version("24.04", ">=")
+          - ansible_distribution_version is version("25.04", "<")
+          - ansible_architecture in ["aarch64", "arm64"]
+        fail_msg: "El playbook espera Ubuntu 24.04 ARM64. Revisa la imagen OCI antes de continuar."
+
+    - name: Actualizar caché e instalar prerequisitos
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+        name:
+          - curl
+          - ca-certificates
+          - gnupg
+          - ufw
+        state: present
+
+    - name: Descargar asistente oficial de instalación Wazuh
+      ansible.builtin.get_url:
+        url: "{{ wazuh_installer_url }}"
+        dest: "{{ wazuh_installer_path }}"
+        mode: "0700"
+        owner: root
+        group: root
+
+    - name: Comprobar si Wazuh ya está instalado
+      ansible.builtin.stat:
+        path: /var/ossec/bin/wazuh-control
+      register: wazuh_installed
+
+    - name: Instalar Wazuh all-in-one
+      ansible.builtin.command: bash {{ wazuh_installer_path }} -a
+      args:
+        chdir: /root
+      when: not wazuh_installed.stat.exists
+      no_log: true
+
+    - name: Asegurar servicios Wazuh activos y habilitados
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop:
+        - wazuh-indexer
+        - wazuh-manager
+        - wazuh-dashboard
+
+    - name: Permitir SSH solo desde CIDR administrativo en UFW
+      community.general.ufw:
+        rule: allow
+        from_ip: "{{ soc_admin_cidr }}"
+        port: "22"
+        proto: tcp
+
+    - name: Permitir dashboard HTTPS solo desde CIDR administrativo en UFW
+      community.general.ufw:
+        rule: allow
+        from_ip: "{{ soc_admin_cidr }}"
+        port: "443"
+        proto: tcp
+
+    - name: Permitir eventos de agentes desde CIDR endpoint en UFW
+      community.general.ufw:
+        rule: allow
+        from_ip: "{{ soc_endpoint_cidr }}"
+        port: "1514"
+        proto: tcp
+
+    - name: Permitir enrollment desde CIDR endpoint en UFW
+      community.general.ufw:
+        rule: allow
+        from_ip: "{{ soc_endpoint_cidr }}"
+        port: "1515"
+        proto: tcp
+      when: wazuh_allow_enrollment | bool
+
+    - name: Activar UFW con política restrictiva de ingreso
+      community.general.ufw:
+        state: enabled
+        policy: deny
+        direction: incoming
+
+    - name: Permitir salida del host para actualizaciones y respuestas
+      community.general.ufw:
+        policy: allow
+        direction: outgoing
+
+    - name: Comprobar existencia del archivo de credenciales generado
+      ansible.builtin.stat:
+        path: "{{ wazuh_password_archive }}"
+      register: wazuh_credentials_archive
+
+    - name: Copiar archivo de credenciales iniciales al home de ubuntu con permisos privados
+      ansible.builtin.copy:
+        src: "{{ wazuh_password_archive }}"
+        dest: /home/ubuntu/wazuh-install-files.tar
+        remote_src: true
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+      when: wazuh_credentials_archive.stat.exists
+      no_log: true
+
+    - name: Informar ruta local protegida de credenciales iniciales
+      ansible.builtin.debug:
+        msg: "Instalación terminada. Descarga /home/ubuntu/wazuh-install-files.tar con scp y elimina ambas copias al guardar la contraseña en tu gestor local. No se imprimieron credenciales en Ansible."

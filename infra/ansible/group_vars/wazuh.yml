@@ -1,0 +1,6 @@
+---
+# Mantener los CIDR alineados con infra/terraform/terraform.tfvars.
+soc_admin_cidr: "203.0.113.10/32"
+soc_endpoint_cidr: "203.0.113.10/32"
+wazuh_allow_enrollment: true
+wazuh_major_minor: "4.14"

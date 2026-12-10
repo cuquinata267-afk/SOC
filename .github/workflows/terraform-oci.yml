@@ -1,0 +1,142 @@
+name: OCI SOC Infrastructure
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "plan revisa cambios; apply crea/actualiza; destroy elimina recursos del state SOC"
+        required: true
+        type: choice
+        default: plan
+        options:
+          - plan
+          - apply
+          - destroy
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soc-oci-terraform
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    name: Terraform ${{ inputs.operation }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    env:
+      OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+      OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+      OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+      OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
+      OCI_API_KEY_PASSPHRASE: ${{ secrets.OCI_API_KEY_PASSPHRASE }}
+      OCI_REGION: ${{ vars.OCI_REGION }}
+      OCI_COMPARTMENT_OCID: ${{ secrets.OCI_COMPARTMENT_OCID }}
+      OCI_IMAGE_OCID: ${{ vars.OCI_IMAGE_OCID }}
+      OCI_NAMESPACE: ${{ vars.OCI_NAMESPACE }}
+      OCI_STATE_BUCKET: ${{ vars.OCI_STATE_BUCKET }}
+      SOC_ADMIN_CIDR: ${{ vars.SOC_ADMIN_CIDR }}
+      SOC_ENDPOINT_CIDR: ${{ vars.SOC_ENDPOINT_CIDR }}
+      SOC_ENABLE_AGENT_ENROLLMENT: ${{ vars.SOC_ENABLE_AGENT_ENROLLMENT }}
+      SOC_SSH_PUBLIC_KEY: ${{ vars.SOC_SSH_PUBLIC_KEY }}
+      TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+      TF_VAR_user_ocid: ${{ secrets.OCI_USER_OCID }}
+      TF_VAR_fingerprint: ${{ secrets.OCI_FINGERPRINT }}
+      TF_VAR_private_key_path: /home/runner/.oci/oci_api_key.pem
+      TF_VAR_region: ${{ vars.OCI_REGION }}
+      TF_VAR_compartment_ocid: ${{ secrets.OCI_COMPARTMENT_OCID }}
+      TF_VAR_image_ocid: ${{ vars.OCI_IMAGE_OCID }}
+      TF_VAR_ssh_public_key: ${{ vars.SOC_SSH_PUBLIC_KEY }}
+      TF_VAR_admin_cidr: ${{ vars.SOC_ADMIN_CIDR }}
+      TF_VAR_endpoint_cidr: ${{ vars.SOC_ENDPOINT_CIDR }}
+      TF_VAR_enable_agent_enrollment: ${{ vars.SOC_ENABLE_AGENT_ENROLLMENT }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.12.0
+          terraform_wrapper: false
+
+      - name: Create temporary OCI API signing configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$OCI_TENANCY_OCID"
+          test -n "$OCI_USER_OCID"
+          test -n "$OCI_FINGERPRINT"
+          test -n "$OCI_API_PRIVATE_KEY"
+          test -n "$OCI_REGION"
+          test -n "$OCI_COMPARTMENT_OCID"
+          mkdir -p "$HOME/.oci"
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" > "$HOME/.oci/oci_api_key.pem"
+          chmod 600 "$HOME/.oci/oci_api_key.pem"
+          {
+            printf '[DEFAULT]\n'
+            printf 'user=%s\n' "$OCI_USER_OCID"
+            printf 'tenancy=%s\n' "$OCI_TENANCY_OCID"
+            printf 'fingerprint=%s\n' "$OCI_FINGERPRINT"
+            printf 'key_file=%s\n' "$HOME/.oci/oci_api_key.pem"
+            printf 'region=%s\n' "$OCI_REGION"
+            if [ -n "$OCI_API_KEY_PASSPHRASE" ]; then
+              printf 'pass_phrase=%s\n' "$OCI_API_KEY_PASSPHRASE"
+            fi
+          } > "$HOME/.oci/config"
+          chmod 600 "$HOME/.oci/config"
+
+      - name: Format and initialize Terraform with OCI remote state
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$OCI_NAMESPACE"
+          test -n "$OCI_STATE_BUCKET"
+          terraform fmt -check -recursive
+          terraform init -input=false \
+            -backend-config="bucket=$OCI_STATE_BUCKET" \
+            -backend-config="namespace=$OCI_NAMESPACE" \
+            -backend-config="key=soc/wazuh/terraform.tfstate" \
+            -backend-config="region=$OCI_REGION" \
+            -backend-config="auth=APIKey" \
+            -backend-config="config_file_profile=DEFAULT"
+          terraform validate
+
+      - name: Check deployment inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$OCI_IMAGE_OCID"
+          test -n "$SOC_ADMIN_CIDR"
+          test -n "$SOC_ENDPOINT_CIDR"
+          test -n "$SOC_ENABLE_AGENT_ENROLLMENT"
+          test -n "$SOC_SSH_PUBLIC_KEY"
+
+      - name: Review planned changes
+        if: ${{ inputs.operation == 'plan' || inputs.operation == 'apply' }}
+        shell: bash
+        run: terraform plan -input=false -no-color -out=soc.tfplan
+
+      - name: Apply reviewed configuration
+        if: ${{ inputs.operation == 'apply' }}
+        shell: bash
+        run: terraform apply -input=false -auto-approve soc.tfplan
+
+      - name: Plan resource destruction
+        if: ${{ inputs.operation == 'destroy' }}
+        shell: bash
+        run: terraform plan -destroy -input=false -no-color -out=soc-destroy.tfplan
+
+      - name: Destroy resources in the SOC Terraform state
+        if: ${{ inputs.operation == 'destroy' }}
+        shell: bash
+        run: terraform apply -input=false -auto-approve soc-destroy.tfplan
+
+      - name: Remove temporary OCI key material
+        if: always()
+        shell: bash
+        run: rm -f "$HOME/.oci/oci_api_key.pem" "$HOME/.oci/config"

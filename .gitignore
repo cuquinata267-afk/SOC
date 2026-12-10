@@ -1,0 +1,39 @@
+# Terraform local state and variable files
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+*.tfplan.*
+!terraform.tfvars.example
+backend.hcl
+.terraform/
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# OCI and SSH credentials
+.oci/
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Ansible sensitive/runtime files
+*.retry
+vault-password*
+secrets.yml
+inventory/hosts.ini
+
+# Wazuh generated sensitive files / exports
+wazuh-install-files.tar
+wazuh-passwords.txt
+*.evtx
+*.pcap
+*.log
+
+# Local OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,15 @@
+tenancy_ocid     = "ocid1.tenancy.oc1..REEMPLAZAR"
+user_ocid        = "ocid1.user.oc1..REEMPLAZAR"
+fingerprint      = "00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00"
+private_key_path = "C:/Users/USUARIO/.oci/oci_api_key.pem"
+region           = "sa-santiago-1"
+compartment_ocid = "ocid1.compartment.oc1..REEMPLAZAR"
+image_ocid       = "ocid1.image.oc1..UBUNTU_24_04_ARM64_EN_REGION"
+ssh_public_key   = "ssh-ed25519 AAAA... clave-publica"
+admin_cidr       = "203.0.113.10/32"
+endpoint_cidr    = "203.0.113.10/32"
+
+# Revisa elegibilidad y capacidad de Always Free en tu región antes de aplicar.
+ocpus                = 2
+memory_gb            = 12
+boot_volume_size_gb  = 100
