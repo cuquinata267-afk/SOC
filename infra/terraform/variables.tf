@@ -14,6 +14,11 @@ variable "private_key_path" {
   type      = string
   sensitive = true
 }
+variable "private_key_password" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
 variable "region" {
   description = "Debe ser la región principal de la tenancy para recursos Always Free."
   type        = string

@@ -33,6 +33,7 @@ jobs:
       OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
       OCI_API_PRIVATE_KEY: ${{ secrets.OCI_API_PRIVATE_KEY }}
       OCI_API_KEY_PASSPHRASE: ${{ secrets.OCI_API_KEY_PASSPHRASE }}
+      OCI_PRIVATE_KEY_PASSWORD: ${{ secrets.OCI_API_KEY_PASSPHRASE }}
       OCI_REGION: ${{ vars.OCI_REGION }}
       OCI_COMPARTMENT_OCID: ${{ secrets.OCI_COMPARTMENT_OCID }}
       OCI_IMAGE_OCID: ${{ vars.OCI_IMAGE_OCID }}
@@ -46,6 +47,7 @@ jobs:
       TF_VAR_user_ocid: ${{ secrets.OCI_USER_OCID }}
       TF_VAR_fingerprint: ${{ secrets.OCI_FINGERPRINT }}
       TF_VAR_private_key_path: /home/runner/.oci/oci_api_key.pem
+      TF_VAR_private_key_password: ${{ secrets.OCI_API_KEY_PASSPHRASE }}
       TF_VAR_region: ${{ vars.OCI_REGION }}
       TF_VAR_compartment_ocid: ${{ secrets.OCI_COMPARTMENT_OCID }}
       TF_VAR_image_ocid: ${{ vars.OCI_IMAGE_OCID }}
@@ -72,18 +74,43 @@ jobs:
           test -n "$OCI_TENANCY_OCID"
           test -n "$OCI_USER_OCID"
           test -n "$OCI_FINGERPRINT"
-          test -n "$OCI_API_PRIVATE_KEY"
           test -n "$OCI_REGION"
           test -n "$OCI_COMPARTMENT_OCID"
+          if [ -z "$OCI_API_PRIVATE_KEY" ]; then
+            echo "::error::OCI_API_PRIVATE_KEY is missing or empty."
+            exit 1
+          fi
           mkdir -p "$HOME/.oci"
-          printf '%s\n' "$OCI_API_PRIVATE_KEY" > "$HOME/.oci/oci_api_key.pem"
-          chmod 600 "$HOME/.oci/oci_api_key.pem"
+          key_file="$HOME/.oci/oci_api_key.pem"
+          printf '%s\n' "$OCI_API_PRIVATE_KEY" |
+            sed 's/\\n/\n/g' |
+            tr -d '\r' > "$key_file"
+          chmod 600 "$key_file"
+          if [ ! -s "$key_file" ] ||
+            ! grep -Eq '^-----BEGIN (RSA |ENCRYPTED )?PRIVATE KEY-----$' "$key_file"; then
+            echo "::error::OCI_API_PRIVATE_KEY is not a supported PEM private-key file."
+            exit 1
+          fi
+          if [ -n "$OCI_API_KEY_PASSPHRASE" ]; then
+            if ! openssl rsa -in "$key_file" -check -noout \
+              -passin env:OCI_API_KEY_PASSPHRASE >/dev/null 2>&1; then
+              echo "::error::OCI_API_PRIVATE_KEY could not be parsed; verify the PEM format and OCI_API_KEY_PASSPHRASE."
+              exit 1
+            fi
+          elif ! openssl rsa -in "$key_file" -check -noout -passin pass: >/dev/null 2>&1; then
+            if grep -Eq '^-----BEGIN ENCRYPTED PRIVATE KEY-----$|^Proc-Type: 4,ENCRYPTED$' "$key_file"; then
+              echo "::error::OCI_API_PRIVATE_KEY is encrypted; configure OCI_API_KEY_PASSPHRASE as a GitHub secret."
+            else
+              echo "::error::OCI_API_PRIVATE_KEY could not be parsed as an unencrypted RSA PEM key; verify its format."
+            fi
+            exit 1
+          fi
           {
             printf '[DEFAULT]\n'
             printf 'user=%s\n' "$OCI_USER_OCID"
             printf 'tenancy=%s\n' "$OCI_TENANCY_OCID"
             printf 'fingerprint=%s\n' "$OCI_FINGERPRINT"
-            printf 'key_file=%s\n' "$HOME/.oci/oci_api_key.pem"
+            printf 'key_file=%s\n' "$key_file"
             printf 'region=%s\n' "$OCI_REGION"
             if [ -n "$OCI_API_KEY_PASSPHRASE" ]; then
               printf 'pass_phrase=%s\n' "$OCI_API_KEY_PASSPHRASE"
